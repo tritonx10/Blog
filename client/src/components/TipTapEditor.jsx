@@ -44,7 +44,7 @@ const LiteraryImageComponent = ({ node, selected, editor, getPos }) => {
     height: 'auto',
     borderRadius: '16px',
     float: align === 'center' ? 'none' : align,
-    margin: align === 'left' ? '0.5rem 2rem 1.5rem 0' : (align === 'right' ? '0.5rem 0 1.5rem 2rem' : '2rem auto'),
+    margin: align === 'left' ? '0.5rem 2rem 1.5rem 0' : (align === 'right' ? '0.5rem 0 1.5rem 2rem' : '3rem auto'),
     outline: selected ? '4px solid #C9A84C' : 'none',
     outlineOffset: '4px',
     transition: 'all 0.3s ease',
@@ -69,7 +69,8 @@ const LiteraryImageComponent = ({ node, selected, editor, getPos }) => {
 const CustomImage = Image.extend({
   addAttributes() {
     return {
-      ...this.parent?.(),
+      src: { default: null },
+      alt: { default: null },
       size: { 
         default: 'large',
         parseHTML: element => element.getAttribute('data-size') || 'large',
@@ -83,20 +84,7 @@ const CustomImage = Image.extend({
     };
   },
   renderHTML({ HTMLAttributes }) {
-    const { size, align, src, alt } = HTMLAttributes;
-    const styles = [
-      `width: ${size === 'small' ? '35%' : (size === 'medium' ? '65%' : '100%')}`,
-      'height: auto',
-      'border-radius: 12px',
-      'display: block'
-    ];
-    if (align !== 'center') {
-      styles.push(`float: ${align}`);
-      styles.push(align === 'left' ? 'margin: 0.5rem 2rem 1.5rem 0' : 'margin: 0.5rem 0 1.5rem 2rem');
-    } else {
-      styles.push('margin: 2rem auto');
-    }
-    return ['img', { src, alt, style: styles.join('; ') + ';', 'data-size': size, 'data-align': align }];
+    return ['img', HTMLAttributes];
   },
   addNodeView() {
     return ReactNodeViewRenderer(LiteraryImageComponent);
@@ -129,7 +117,6 @@ const FontSize = Mark.create({
 
 export default function TipTapEditor({ content, onChange }) {
   const [scannerOpen, setScannerOpen] = useState(false);
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
   const [showSizeMenu, setShowSizeMenu] = useState(false);
   const [activeNodeType, setActiveNodeType] = useState('text');
   const sizeMenuRef = useRef(null);
@@ -183,8 +170,8 @@ export default function TipTapEditor({ content, onChange }) {
   });
 
   useEffect(() => {
-    if (editor && content !== editor.getHTML()) {
-      editor.commands.setContent(content || '', false);
+    if (editor && content && editor.isEmpty) {
+      editor.commands.setContent(content, false);
     }
   }, [editor, content]);
 
