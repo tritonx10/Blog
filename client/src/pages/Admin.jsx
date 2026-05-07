@@ -449,6 +449,14 @@ export default function Admin() {
                               <option value="Stories" />
                               <option value="Reviews" />
                             </datalist>
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {['Poetry', 'Reflections', 'Stories', 'Reviews'].map(c => (
+                                <button key={c} type="button" onClick={() => setEditingItem({ ...editingItem, category: c })}
+                                  className={`text-[10px] px-2 py-1 rounded-md font-sans font-bold transition-all ${editingItem.category === c ? 'bg-gold text-white' : 'bg-parchment-dark text-brown-lighter hover:bg-gold/10 hover:text-gold'}`}>
+                                  {c}
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         )}
                         {activeTab === 'articles' && (
@@ -468,6 +476,14 @@ export default function Admin() {
                               <option value="Culture" />
                               <option value="Essays" />
                             </datalist>
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {['Literary', 'Opinion', 'Culture', 'Essays'].map(c => (
+                                <button key={c} type="button" onClick={() => setEditingItem({ ...editingItem, category: c })}
+                                  className={`text-[10px] px-2 py-1 rounded-md font-sans font-bold transition-all ${editingItem.category === c ? 'bg-sage-dark text-white' : 'bg-parchment-dark text-brown-lighter hover:bg-sage/10 hover:text-sage-dark'}`}>
+                                  {c}
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         )}
                         {activeTab === 'books' && (
@@ -488,6 +504,14 @@ export default function Admin() {
                               <option value="Poetry" />
                               <option value="Biography" />
                             </datalist>
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {['Fiction', 'Non-Fiction', 'Mythology', 'Poetry', 'Biography'].map(g => (
+                                <button key={g} type="button" onClick={() => setEditingItem({ ...editingItem, genre: g })}
+                                  className={`text-[10px] px-2 py-1 rounded-md font-sans font-bold transition-all ${editingItem.genre === g ? 'bg-gold text-white' : 'bg-parchment-dark text-brown-lighter hover:bg-gold/10 hover:text-gold'}`}>
+                                  {g}
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         )}
                         <div>
