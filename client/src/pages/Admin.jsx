@@ -623,6 +623,7 @@ export default function Admin() {
                     <div>
                       <label className="form-label">Body Content</label>
                       <TipTapEditor
+                        key={editingItem._id || 'new'}
                         content={editingItem.body}
                         onChange={(html) => setEditingItem({ ...editingItem, body: html })}
                       />
@@ -704,6 +705,7 @@ export default function Admin() {
                                     <div>
                                       <label className="form-label">Chapter Content</label>
                                       <TipTapEditor
+                                        key={`chapter-${i}`}
                                         content={chap.content}
                                         onChange={(html) => {
                                           const newChaps = [...editingItem.chapters];

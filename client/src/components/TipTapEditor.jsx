@@ -69,26 +69,21 @@ const LiteraryImageComponent = ({ node, selected, editor, getPos }) => {
 const CustomImage = Image.extend({
   addAttributes() {
     return {
-      src: {
-        default: null,
-        parseHTML: element => element.getAttribute('src'),
-      },
-      alt: {
-        default: null,
-        parseHTML: element => element.getAttribute('alt'),
-      },
+      ...this.parent?.(),
       size: { 
         default: 'large',
         parseHTML: element => element.getAttribute('data-size') || 'large',
+        renderHTML: attributes => ({ 'data-size': attributes.size }),
       },
       align: { 
         default: 'center',
         parseHTML: element => element.getAttribute('data-align') || 'center',
+        renderHTML: attributes => ({ 'data-align': attributes.align }),
       },
     };
   },
   renderHTML({ HTMLAttributes }) {
-    const { size, align, ...rest } = HTMLAttributes;
+    const { size, align, src, alt } = HTMLAttributes;
     const styles = [
       `width: ${size === 'small' ? '35%' : (size === 'medium' ? '65%' : '100%')}`,
       'height: auto',
@@ -101,7 +96,7 @@ const CustomImage = Image.extend({
     } else {
       styles.push('margin: 2rem auto');
     }
-    return ['img', { ...rest, style: styles.join('; ') + ';', 'data-size': size, 'data-align': align }];
+    return ['img', { src, alt, style: styles.join('; ') + ';', 'data-size': size, 'data-align': align }];
   },
   addNodeView() {
     return ReactNodeViewRenderer(LiteraryImageComponent);
@@ -188,11 +183,10 @@ export default function TipTapEditor({ content, onChange }) {
   });
 
   useEffect(() => {
-    if (editor && isInitialLoad) {
+    if (editor && content !== editor.getHTML()) {
       editor.commands.setContent(content || '', false);
-      setIsInitialLoad(false);
     }
-  }, [editor, isInitialLoad, content]);
+  }, [editor, content]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
