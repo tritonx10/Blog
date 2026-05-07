@@ -188,6 +188,10 @@ export default function Home() {
             ))}
           </div>
         )}
+        
+        <div className="mt-6 sm:hidden text-center">
+          <Link to="/books" className="btn-outline">View all books</Link>
+        </div>
       </section>
     </div>
   );

@@ -367,22 +367,22 @@ export default function Admin() {
             >
               <form onSubmit={handleSave} className="flex flex-col min-h-0">
                 {/* Header */}
-                <div className="px-8 py-5 border-b border-parchment-dark flex items-center justify-between sticky top-0 bg-parchment z-10">
-                  <h2 className="font-heading text-2xl text-ink">
+                <div className="px-4 sm:px-8 py-4 sm:py-5 border-b border-parchment-dark flex items-center justify-between sticky top-0 bg-parchment z-10">
+                  <h2 className="font-heading text-xl sm:text-2xl text-ink leading-tight">
                     {editingItem._id ? 'Edit' : 'Create New'} {activeTab === 'books' ? 'Book' : (activeTab === 'articles' ? 'Article' : 'Post')}
                   </h2>
-                  <div className="flex items-center gap-3">
-                    <button type="submit" disabled={loading} className="btn-gold flex items-center gap-2">
-                       {loading ? <Spinner size="sm" className="" /> : <><Save size={18} /> Save Changes</>}
+                  <div className="flex items-center gap-2 sm:gap-3">
+                    <button type="submit" disabled={loading} className="btn-gold flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 text-sm sm:text-base">
+                       {loading ? <Spinner size="sm" className="" /> : <><Save size={18} className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> <span className="hidden sm:inline">Save Changes</span><span className="sm:hidden">Save</span></>}
                     </button>
-                    <button type="button" onClick={() => setIsFormOpen(false)} className="p-2 text-brown-lighter hover:text-ink">
-                      <X size={24} />
+                    <button type="button" onClick={() => setIsFormOpen(false)} className="p-1.5 sm:p-2 text-brown-lighter hover:text-ink">
+                      <X size={20} className="sm:w-6 sm:h-6" />
                     </button>
                   </div>
                 </div>
 
                 {/* Main Body */}
-                <div className="flex-1 overflow-y-auto p-8 space-y-8">
+                <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6 sm:space-y-8">
                   {formMsg.text && (
                     <div className={`p-4 rounded-xl flex items-center gap-3 ${formMsg.type === 'success' ? 'bg-sage/10 text-sage-dark' : 'bg-red-500/10 text-red-500'}`}>
                       {formMsg.type === 'success' ? <Check size={18} /> : <AlertCircle size={18} />}
@@ -535,7 +535,7 @@ export default function Admin() {
                         <div className="relative group">
                           {editingItem.coverImage ? (
                             <div className="relative rounded-xl overflow-hidden border border-parchment-dark shadow-sm bg-white">
-                              <img src={editingItem.coverImage} className="w-full h-48 object-cover" alt="Cover Preview" />
+                              <img src={editingItem.coverImage} className="w-full h-40 sm:h-48 object-cover" alt="Cover Preview" />
                               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
                                 <label className="cursor-pointer p-2 bg-white rounded-full text-brown hover:bg-gold hover:text-white transition-colors" title="Change Image">
                                   <Upload size={18} />
@@ -552,7 +552,7 @@ export default function Admin() {
                               </div>
                             </div>
                           ) : (
-                            <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-parchment-dark rounded-xl bg-parchment/30 hover:bg-parchment/50 hover:border-gold transition-all cursor-pointer group">
+                            <label className="flex flex-col items-center justify-center w-full h-40 sm:h-48 border-2 border-dashed border-parchment-dark rounded-xl bg-parchment/30 hover:bg-parchment/50 hover:border-gold transition-all cursor-pointer group">
                               <div className="flex flex-col items-center justify-center pt-5 pb-6">
                                 <div className="w-12 h-12 rounded-full bg-gold/10 flex items-center justify-center mb-3 group-hover:bg-gold/20 transition-colors">
                                   <Upload size={20} className="text-gold" />
