@@ -69,8 +69,14 @@ const LiteraryImageComponent = ({ node, selected, editor, getPos }) => {
 const CustomImage = Image.extend({
   addAttributes() {
     return {
-      src: { default: null },
-      alt: { default: null },
+      src: {
+        default: null,
+        parseHTML: element => element.getAttribute('src'),
+      },
+      alt: {
+        default: null,
+        parseHTML: element => element.getAttribute('alt'),
+      },
       size: { 
         default: 'large',
         parseHTML: element => element.getAttribute('data-size') || 'large',
@@ -182,11 +188,11 @@ export default function TipTapEditor({ content, onChange }) {
   });
 
   useEffect(() => {
-    if (editor && isInitialLoad && content) {
-      editor.commands.setContent(content, false);
+    if (editor && isInitialLoad) {
+      editor.commands.setContent(content || '', false);
       setIsInitialLoad(false);
     }
-  }, [content, editor, isInitialLoad]);
+  }, [editor, isInitialLoad, content]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
