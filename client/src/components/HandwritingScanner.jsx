@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Camera, Upload, Scan, Check, RefreshCw, ZoomIn, ZoomOut, RotateCcw, ChevronRight, Loader2 } from 'lucide-react';
+import api from '../lib/api';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -102,20 +103,21 @@ export default function HandwritingScanner({ onInsert, onClose }) {
     setStep('scanning');
     setError('');
     try {
-      const res = await fetch(`${API_BASE}/ocr`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageData: imageSrc, mimeType: 'image/jpeg' }),
+      const res = await api.post('/ocr', { 
+        imageData: imageSrc, 
+        mimeType: 'image/jpeg' 
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || 'OCR failed');
+      
+      const data = res.data;
       const text = data?.text || '';
       if (!text) throw new Error('No text detected in the image.');
+      
       setOcrText(text);
       setEditedText(text);
       setStep('result');
     } catch (err) {
-      setError(err.message || 'OCR failed. Please try again.');
+      const msg = err.response?.data?.error || err.message || 'OCR failed. Please try again.';
+      setError(msg);
       setStep('preview');
     }
   };
