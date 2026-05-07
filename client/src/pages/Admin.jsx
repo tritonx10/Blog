@@ -435,31 +435,39 @@ export default function Admin() {
                         {activeTab === 'posts' && (
                           <div>
                             <label className="form-label">Category</label>
-                            <select
+                            <input
+                              type="text"
+                              list="post-categories"
                               value={editingItem.category}
                               onChange={(e) => setEditingItem({ ...editingItem, category: e.target.value })}
                               className="form-input"
-                            >
-                              <option>Poetry</option>
-                              <option>Reflections</option>
-                              <option>Stories</option>
-                              <option>Reviews</option>
-                            </select>
+                              placeholder="Type or select category"
+                            />
+                            <datalist id="post-categories">
+                              <option value="Poetry" />
+                              <option value="Reflections" />
+                              <option value="Stories" />
+                              <option value="Reviews" />
+                            </datalist>
                           </div>
                         )}
                         {activeTab === 'articles' && (
                           <div>
                             <label className="form-label">Category</label>
-                            <select
+                            <input
+                              type="text"
+                              list="article-categories"
                               value={editingItem.category}
                               onChange={(e) => setEditingItem({ ...editingItem, category: e.target.value })}
                               className="form-input"
-                            >
-                              <option>Literary</option>
-                              <option>Opinion</option>
-                              <option>Culture</option>
-                              <option>Essays</option>
-                            </select>
+                              placeholder="Type or select category"
+                            />
+                            <datalist id="article-categories">
+                              <option value="Literary" />
+                              <option value="Opinion" />
+                              <option value="Culture" />
+                              <option value="Essays" />
+                            </datalist>
                           </div>
                         )}
                         {activeTab === 'books' && (
@@ -467,11 +475,19 @@ export default function Admin() {
                             <label className="form-label">Genre</label>
                             <input
                               type="text"
+                              list="book-genres"
                               value={editingItem.genre}
                               onChange={(e) => setEditingItem({ ...editingItem, genre: e.target.value })}
                               className="form-input"
                               placeholder="Fiction / Mythology"
                             />
+                            <datalist id="book-genres">
+                              <option value="Fiction" />
+                              <option value="Non-Fiction" />
+                              <option value="Mythology" />
+                              <option value="Poetry" />
+                              <option value="Biography" />
+                            </datalist>
                           </div>
                         )}
                         <div>

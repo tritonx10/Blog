@@ -26,6 +26,7 @@ export default function App() {
           
           <Route path="/articles" element={<Articles />} />
           <Route path="/articles/:slug" element={<ArticleDetail />} />
+          <Route path="/article/:slug" element={<ArticleDetail />} />
           
           <Route path="/books" element={<Books />} />
           <Route path="/books/:slug" element={<BookDetail />} />

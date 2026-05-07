@@ -26,7 +26,7 @@ export default function Home() {
     ])
       .then(([postsRes, articlesRes]) => {
         const posts = postsRes.data.posts.map(p => ({ ...p, _postType: 'blog' }));
-        const articles = articlesRes.data.articles.map(a => ({ ...a, _postType: 'article' }));
+        const articles = articlesRes.data.articles.map(a => ({ ...a, _postType: 'articles' }));
         const combined = [...posts, ...articles]
           .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
           .slice(0, 3);
