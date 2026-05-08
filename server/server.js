@@ -53,6 +53,8 @@ app.use('/api', authMiddleware);
 app.use('/api/posts', require('./routes/posts'));
 app.use('/api/articles', require('./routes/articles'));
 app.use('/api/books', require('./routes/books'));
+app.use('/api/feedbacks', require('./routes/feedbacks'));
+app.use('/api/settings', require('./routes/settings'));
 
 // OCR endpoint using Hybrid Engine (Gemini with Mistral Fallback)
 app.post('/api/ocr', ocrLimiter, async (req, res) => {

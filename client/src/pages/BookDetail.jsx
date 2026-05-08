@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { getBookBySlug, addBookComment, deleteBookComment } from '../lib/api';
+import { getBookBySlug, addBookComment, deleteBookComment, updateBookComment } from '../lib/api';
 import { Spinner } from '../components/Loader';
 import CommentSection from '../components/CommentSection';
+import { useNotification } from '../context/NotificationContext';
 import { ArrowLeft, BookOpen, Share2, Check, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 
 export default function BookDetail() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const notify = useNotification();
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -23,22 +25,26 @@ export default function BookDetail() {
   }, [slug]);
 
   const handleAddComment = async (data) => {
-    try {
-      const res = await addBookComment(book._id, data);
-      setBook(prev => ({ ...prev, comments: res.data.comments }));
-    } catch (err) {
-      alert('Failed to post comment.');
-    }
+    const res = await addBookComment(book._id, data);
+    setBook(prev => ({ ...prev, comments: res.data.comments }));
+  };
+
+  const handleUpdateComment = async (commentId, data) => {
+    const res = await updateBookComment(book._id, commentId, data);
+    setBook(prev => ({ ...prev, comments: res.data.comments }));
   };
 
   const handleDeleteComment = async (commentId) => {
-    if (!window.confirm('Delete this comment?')) return;
-    try {
-      const res = await deleteBookComment(book._id, commentId);
-      setBook(prev => ({ ...prev, comments: res.data.comments }));
-    } catch (err) {
-      alert('Failed to delete comment.');
-    }
+    notify.confirm('Are you sure you want to delete this thought? It will be lost in the ink forever.', async () => {
+      try {
+        const userId = localStorage.getItem('commenter_id');
+        const res = await deleteBookComment(book._id, commentId, userId);
+        setBook(prev => ({ ...prev, comments: res.data.comments }));
+        notify.success('Comment deleted.');
+      } catch (err) {
+        notify.error('Failed to delete comment.');
+      }
+    });
   };
 
   async function handleShare() {
@@ -180,7 +186,12 @@ export default function BookDetail() {
         </div>
       )}
 
-      <CommentSection comments={book.comments} onSubmit={handleAddComment} onDelete={handleDeleteComment} />
+      <CommentSection 
+        comments={book.comments} 
+        onSubmit={handleAddComment} 
+        onDelete={handleDeleteComment} 
+        onUpdate={handleUpdateComment} 
+      />
     </motion.div>
   );
 }

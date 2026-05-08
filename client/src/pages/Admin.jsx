@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Lock, LayoutDashboard, FileText, BookOpen, Plus, 
-  Trash2, Edit3, Save, X, Eye, EyeOff, LogOut, Check, AlertCircle, ChevronDown, Upload 
+  Trash2, Edit3, Save, X, Eye, EyeOff, LogOut, Check, AlertCircle, ChevronDown, Upload,
+  MessageSquare, Filter, Search, Feather, Settings
 } from 'lucide-react';
 import { 
-  adminLogin, getPosts, getArticles, getBooks, 
+  adminLogin, getPosts, getArticles, getBooks, getFeedbacks, deleteFeedback,
+  getSetting, updateSetting,
   createPost, updatePost, deletePost, addPostComment, deletePostComment,
   createArticle, updateArticle, deleteArticle, addArticleComment, deleteArticleComment,
   createBook, updateBook, deleteBook, addBookComment, deleteBookComment
@@ -15,9 +17,11 @@ import { Spinner } from '../components/Loader';
 import api from '../lib/api';
 
 const TABS = [
-  { id: 'posts', label: 'Blog Posts', icon: <FileText size={18} /> },
-  { id: 'articles', label: 'Articles', icon: <FileText size={18} className="text-sage-dark" /> },
-  { id: 'books', label: 'Books', icon: <BookOpen size={18} className="text-gold" /> },
+  { id: 'posts', label: 'Blog Posts', icon: <Feather size={18} />, color: 'text-ink' },
+  { id: 'articles', label: 'Articles', icon: <FileText size={18} />, color: 'text-amber-600' },
+  { id: 'books', label: 'Books', icon: <BookOpen size={18} />, color: 'text-gold' },
+  { id: 'feedbacks', label: 'Feedbacks', icon: <MessageSquare size={18} />, color: 'text-rose-400' },
+  { id: 'settings', label: 'Settings', icon: <Settings size={18} />, color: 'text-slate-500' },
 ];
 
 export default function Admin() {
@@ -29,12 +33,17 @@ export default function Admin() {
   
   const [activeTab, setActiveTab] = useState('posts');
   const [items, setItems] = useState([]);
+  const [feedbacks, setFeedbacks] = useState([]);
   const [itemsLoading, setItemsLoading] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMsg, setFormMsg] = useState({ type: '', text: '' });
   const [expandedChapterIndex, setExpandedChapterIndex] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null);
+  const [feedFilter, setFeedFilter] = useState('All');
+  const [feedSearch, setFeedSearch] = useState('');
+  const [authorUpdates, setAuthorUpdates] = useState('');
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   // ── Helpers ──────────────────────────────────────────
   const handleImageUpload = (e) => {
@@ -89,13 +98,22 @@ export default function Admin() {
     setItemsLoading(true);
     try {
       let res;
-      if (activeTab === 'posts') res = await getPosts({ limit: 20 });
-      else if (activeTab === 'articles') res = await getArticles({ limit: 20 });
-      else if (activeTab === 'books') res = await getBooks({ limit: 20 });
+      if (activeTab === 'posts') res = await getPosts({ limit: 100 });
+      else if (activeTab === 'articles') res = await getArticles({ limit: 100 });
+      else if (activeTab === 'books') res = await getBooks({ limit: 100 });
+      else if (activeTab === 'feedbacks') {
+        res = await getFeedbacks();
+        setFeedbacks(res.data?.feedbacks || []);
+        return;
+      }
+      else if (activeTab === 'settings') {
+        res = await getSetting('author_updates');
+        setAuthorUpdates(res.data?.value || '');
+        return;
+      }
       
       const data = res.data.posts || res.data.articles || res.data.books || [];
       setItems(data);
-      // Backend should now ideally return this flag or we can check via health
     } catch (err) {
       console.error('Failed to fetch items');
     } finally {
@@ -103,9 +121,44 @@ export default function Admin() {
     }
   }
 
+  async function handleSaveSettings() {
+    setIsSavingSettings(true);
+    setFormMsg({ type: '', text: '' });
+    try {
+      console.log('Saving settings for key:', 'author_updates');
+      const res = await updateSetting('author_updates', authorUpdates);
+      console.log('Settings saved response:', res.data);
+      setFormMsg({ type: 'success', text: 'Settings saved successfully!' });
+      // Clear message after 3 seconds
+      setTimeout(() => setFormMsg({ type: '', text: '' }), 3000);
+    } catch (err) {
+      console.error('Failed to save settings:', err);
+      setFormMsg({ 
+        type: 'error', 
+        text: err.response?.data?.message || 'Failed to save settings. Please check your connection.' 
+      });
+    } finally {
+      setIsSavingSettings(false);
+    }
+  }
+
   useEffect(() => {
     if (isAuthenticated) fetchData();
   }, [isAuthenticated, activeTab]);
+
+  async function handleDeleteFeedback(type, id, commentId, confirmed = false) {
+    if (!confirmed) {
+      setConfirmDialog({ type: 'feedback', feedbackType: type, id, commentId });
+      return;
+    }
+    try {
+      await deleteFeedback(type, id, commentId);
+      fetchData();
+      setConfirmDialog(null);
+    } catch (err) {
+      alert('Failed to delete feedback.');
+    }
+  }
 
   // ── CRUD Ops ──────────────────────────────────────────
   async function handleDelete(id, confirmed = false) {
@@ -286,9 +339,11 @@ export default function Admin() {
           <p className="font-body text-brown-lighter italic">Managing your literary world.</p>
         </div>
         <div className="flex items-center gap-3">
-          <button onClick={handleAdd} className="btn-gold flex items-center gap-2">
-            <Plus size={18} /> New {activeTab === 'books' ? 'Book' : (activeTab === 'articles' ? 'Article' : 'Post')}
-          </button>
+          {activeTab !== 'feedbacks' && (
+            <button onClick={handleAdd} className="btn-gold flex items-center gap-2">
+              <Plus size={18} /> New {activeTab === 'books' ? 'Book' : (activeTab === 'articles' ? 'Article' : 'Post')}
+            </button>
+          )}
           <button onClick={handleLogout} className="btn-outline text-brown hover:border-brown hover:bg-brown hover:text-white flex items-center gap-2">
             <LogOut size={16} /> Logout
           </button>
@@ -296,25 +351,190 @@ export default function Admin() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-4 mb-8">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`flex items-center gap-2 px-6 py-3 rounded-full font-sans text-sm font-medium transition-all duration-200 whitespace-nowrap ${
-              activeTab === t.id
-                ? 'bg-ink text-white shadow-warm'
-                : 'bg-parchment-dark/50 text-brown hover:bg-parchment-dark'
-            }`}
-          >
-            {t.icon} {t.label}
-          </button>
-        ))}
+      <div className="relative flex items-center bg-white/50 p-1.5 rounded-2xl border border-parchment-dark mb-10 overflow-hidden">
+        {/* Animated Slider Bubble */}
+        <motion.div 
+          className="absolute h-8 bg-gold shadow-sm rounded-xl z-0"
+          initial={false}
+          animate={{ 
+            width: `calc(${100 / TABS.length}% - 12px)`,
+            left: `calc(${TABS.findIndex(t => t.id === activeTab) * (100 / TABS.length)}% + 6px)` 
+          }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+        />
+        
+        {TABS.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative z-10 flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-xl text-sm font-sans font-medium transition-colors duration-300 ${
+                isActive ? 'text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.8)]' : 'text-brown-lighter hover:text-ink'
+              }`}
+            >
+              <span className={`transition-colors duration-300 ${isActive ? 'text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.8)]' : tab.color}`}>
+                {tab.icon}
+              </span>
+              <span className="hidden md:inline">{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Grid */}
+      {/* Grid / Feedbacks View */}
       {itemsLoading ? (
         <div className="py-24"><Spinner /></div>
+      ) : activeTab === 'feedbacks' ? (
+        <div className="space-y-8">
+          {/* Feedback Controls */}
+          <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-white/50 p-4 rounded-2xl border border-parchment-dark">
+            <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0">
+              <Filter size={16} className="text-brown-lighter mr-2 shrink-0" />
+              {['All', 'Book', 'Post', 'Article'].map(f => (
+                <button
+                  key={f}
+                  onClick={() => setFeedFilter(f)}
+                  className={`px-4 py-1.5 rounded-full text-xs font-sans font-medium transition-all ${feedFilter === f ? 'bg-rose-400 text-white shadow-sm' : 'bg-parchment text-brown-lighter hover:bg-parchment-dark'}`}
+                >
+                  {f}s
+                </button>
+              ))}
+            </div>
+            <div className="relative w-full md:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-brown-lighter" size={16} />
+              <input
+                type="text"
+                placeholder="Search feedback..."
+                value={feedSearch}
+                onChange={(e) => setFeedSearch(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-parchment border border-parchment-dark rounded-xl focus:outline-none focus:border-rose-400 text-sm font-sans"
+              />
+            </div>
+          </div>
+
+          {/* Feedbacks List */}
+          <div className="grid grid-cols-1 gap-4">
+            <AnimatePresence mode="popLayout">
+              {(feedbacks || [])
+                .filter(f => f && (feedFilter === 'All' || f.sourceType === feedFilter))
+                .filter(f => {
+                  const search = feedSearch.toLowerCase();
+                  const name = (f.name || '').toLowerCase();
+                  const text = (f.text || '').toLowerCase();
+                  const title = (f.sourceTitle || '').toLowerCase();
+                  return name.includes(search) || text.includes(search) || title.includes(search);
+                })
+                .map((f, idx) => (
+                  <motion.div
+                    layout
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ delay: idx * 0.05 }}
+                    key={f.id || f._id || `feed-${idx}`}
+                    className="bg-white border border-parchment-dark rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group"
+                  >
+                    <div className="absolute top-0 left-0 w-1 h-full bg-rose-400/30 group-hover:bg-rose-400 transition-colors" />
+                    <div className="flex flex-col md:flex-row justify-between gap-6">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-3">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-sans font-bold uppercase tracking-wider ${
+                            f.sourceType === 'Book' ? 'bg-gold/10 text-gold-dark' : 
+                            f.sourceType === 'Post' ? 'bg-sage/10 text-sage-dark' : 'bg-amber-50 text-amber-700'
+                          }`}>
+                            {f.sourceType}
+                          </span>
+                          <h4 className="font-heading text-sm text-brown-lighter">on "{f.sourceTitle}"</h4>
+                        </div>
+                        <p className="font-body text-ink text-lg leading-relaxed mb-4 whitespace-pre-wrap">
+                          "{f.text}"
+                        </p>
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-parchment-dark flex items-center justify-center text-brown-lighter font-sans text-xs font-bold">
+                            {(f.name || 'A')[0].toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="font-sans text-sm font-medium text-ink">{f.name || 'Anonymous Reader'}</p>
+                            <p className="font-sans text-[10px] text-brown-lighter uppercase tracking-widest">
+                              {new Date(f.createdAt).toLocaleDateString(undefined, { dateStyle: 'long' })}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex md:flex-col justify-end gap-2">
+                        <button
+                          onClick={() => handleDeleteFeedback(f.sourceType, f.sourceId, f._id || f.id)}
+                          className="p-3 text-brown-lighter hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
+                          title="Delete Feedback"
+                        >
+                          <Trash2 size={20} />
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+            </AnimatePresence>
+            {feedbacks.length === 0 && (
+              <div className="py-20 text-center text-brown-lighter font-body italic border-2 border-dashed border-parchment-dark rounded-2xl">
+                The silence is beautiful, but feedback is gold. No thoughts found.
+              </div>
+            )}
+          </div>
+        </div>
+      ) : activeTab === 'settings' ? (
+        <div className="max-w-2xl mx-auto space-y-8">
+          <div className="card p-8 border border-parchment-dark shadow-warm-lg">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-slate-100 rounded-lg text-slate-500">
+                <Settings size={20} />
+              </div>
+              <div>
+                <h3 className="font-heading text-xl text-ink">Author Updates</h3>
+                <p className="font-sans text-sm text-brown-lighter">This text appears at the bottom of the homepage.</p>
+              </div>
+            </div>
+            
+            <textarea
+              value={authorUpdates}
+              onChange={(e) => setAuthorUpdates(e.target.value)}
+              placeholder="What's on your mind? Share an update with your readers..."
+              className="w-full h-48 p-4 bg-parchment border border-parchment-dark rounded-xl focus:outline-none focus:border-gold font-body text-lg leading-relaxed resize-none"
+            />
+            
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex-1">
+                {formMsg.text && (
+                  <motion.div
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    className="flex items-center gap-2 text-sm font-medium"
+                    style={{ color: formMsg.type === 'success' ? '#008000' : '#ef4444' }}
+                  >
+                    {formMsg.type === 'success' ? <Check size={16} /> : <AlertCircle size={16} />}
+                    {formMsg.text}
+                  </motion.div>
+                )}
+              </div>
+              <button 
+                onClick={handleSaveSettings}
+                disabled={isSavingSettings}
+                className="btn-gold flex items-center justify-center gap-2 px-8 min-w-[160px]"
+              >
+                {isSavingSettings ? <Spinner size="sm" className="py-0" /> : <Save size={18} />}
+                Save Changes
+              </button>
+            </div>
+          </div>
+          
+          <div className="bg-amber-50 border border-amber-100 rounded-2xl p-6 flex gap-4 items-start">
+            <AlertCircle className="text-amber-500 shrink-0 mt-1" size={20} />
+            <div className="text-sm text-amber-800 font-sans leading-relaxed">
+              <p className="font-bold mb-1">Author's Tip</p>
+              Updates are a great way to share news about upcoming books, recent inspirations, or just a warm greeting to your readers. Keep it personal and welcoming!
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {items.map((item) => (
@@ -343,7 +563,6 @@ export default function Admin() {
                 >
                   <Trash2 size={18} />
                 </button>
-                {/* View link could go here */}
               </div>
             </div>
           ))}
@@ -723,41 +942,6 @@ export default function Admin() {
                       </div>
                     </div>
                   )}
-
-                  {/* Reader Reviews Management */}
-                  {editingItem._id && (
-                    <div className="space-y-6 pt-8 border-t border-parchment-dark">
-                      <div className="flex items-center justify-between">
-                        <label className="form-label mb-0 text-gold-dark">Reader Thoughts ({editingItem.comments?.length || 0})</label>
-                      </div>
-                      <div className="space-y-3">
-                        {(editingItem.comments || []).map((comment, i) => (
-                          <div key={comment._id || i} className="flex items-center justify-between p-4 bg-white border border-parchment-dark rounded-xl gap-4">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 mb-1">
-                                <p className="text-sm font-sans font-medium text-ink">{comment.name || 'Anonymous'}</p>
-                                <span className="text-[10px] text-brown-lighter font-sans uppercase tracking-wider">
-                                  {new Date(comment.createdAt).toLocaleDateString()}
-                                </span>
-                              </div>
-                              <p className="text-sm font-body text-brown-lighter line-clamp-2 italic">"{comment.text}"</p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDialog({ type: 'comment', id: comment._id || comment.id })}
-                              className="p-2 text-brown-lighter hover:text-red-500 transition-colors"
-                              title="Delete Review"
-                            >
-                              <Trash2 size={18} />
-                            </button>
-                          </div>
-                        ))}
-                        {(editingItem.comments || []).length === 0 && (
-                          <p className="text-center py-6 text-brown-lighter italic font-sans text-sm">No reviews for this piece yet.</p>
-                        )}
-                      </div>
-                    </div>
-                  )}
                 </div>
               </form>
             </motion.div>
@@ -795,6 +979,8 @@ export default function Admin() {
                       handleDelete(confirmDialog.id, true);
                     } else if (confirmDialog.type === 'comment') {
                       handleDeleteCommentFromAdmin(confirmDialog.id, true);
+                    } else if (confirmDialog.type === 'feedback') {
+                      handleDeleteFeedback(confirmDialog.feedbackType, confirmDialog.id, confirmDialog.commentId, true);
                     } else if (confirmDialog.type === 'chapter') {
                       const newChaps = editingItem.chapters.filter((_, idx) => idx !== confirmDialog.index);
                       setEditingItem({ ...editingItem, chapters: newChaps });

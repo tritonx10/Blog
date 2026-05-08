@@ -5,7 +5,7 @@ exports.getAllPosts = async (req, res) => {
   try {
     const { category, status, search, page = 1, limit = 9 } = req.query;
 
-    let query = supabase.from('posts').select('id, title, slug, excerpt, body, category, tags, cover_image, read_time, status, created_at', { count: 'exact' });
+    let query = supabase.from('posts').select('id, title, slug, excerpt, body, category, tags, cover_image, read_time, status, comments, created_at', { count: 'exact' });
 
     if (category) query = query.eq('category', category);
     if (status) query = query.eq('status', status);
@@ -34,6 +34,7 @@ exports.getAllPosts = async (req, res) => {
       coverImage: p.cover_image,
       readTime: p.read_time,
       status: p.status,
+      comments: p.comments,
       createdAt: p.created_at
     }));
 
@@ -161,8 +162,9 @@ exports.deletePost = async (req, res) => {
 
 exports.addComment = async (req, res) => {
   try {
-    const { name, text } = req.body;
+    const { name, text, userId } = req.body;
     if (!text?.trim()) return res.status(400).json({ message: 'Comment text is required' });
+    if (text.length > 1000) return res.status(400).json({ message: 'Comment too long (max 1000 characters)' });
 
     const { data: post, error: fetchError } = await supabase.from('posts').select('comments').eq('id', req.params.id).single();
     if (fetchError || !post) return res.status(404).json({ message: 'Not found' });
@@ -170,6 +172,7 @@ exports.addComment = async (req, res) => {
     const comments = post.comments || [];
     comments.push({
       _id: Date.now().toString(),
+      userId: userId || null,
       name: name?.trim() || 'Reader',
       text: text.trim(),
       createdAt: new Date().toISOString()
@@ -184,14 +187,60 @@ exports.addComment = async (req, res) => {
   }
 };
 
-exports.deleteComment = async (req, res) => {
+exports.updateComment = async (req, res) => {
   try {
-    const { data: post, error: fetchError } = await supabase.from('posts').select('comments').eq('id', req.params.id).single();
+    const { text, userId } = req.body;
+    const { id, commentId } = req.params;
+    const isAdmin = req.headers.authorization === 'Bearer admin_authenticated';
+
+    if (!text?.trim()) return res.status(400).json({ message: 'Comment text is required' });
+    if (text.length > 1000) return res.status(400).json({ message: 'Comment too long (max 1000 characters)' });
+
+    const { data: post, error: fetchError } = await supabase.from('posts').select('comments').eq('id', id).single();
     if (fetchError || !post) return res.status(404).json({ message: 'Not found' });
 
-    const comments = (post.comments || []).filter(c => String(c._id || c.id) !== String(req.params.commentId));
+    const comments = post.comments || [];
+    const commentIndex = comments.findIndex(c => String(c._id || c.id) === String(commentId));
+    
+    if (commentIndex === -1) return res.status(404).json({ message: 'Comment not found' });
 
-    const { data, error } = await supabase.from('posts').update({ comments }).eq('id', req.params.id).select().single();
+    const comment = comments[commentIndex];
+    if (!isAdmin && (!userId || comment.userId !== userId)) {
+      return res.status(403).json({ message: 'Unauthorized' });
+    }
+
+    comments[commentIndex] = { ...comment, text: text.trim(), updatedAt: new Date().toISOString() };
+
+    const { data, error } = await supabase.from('posts').update({ comments }).eq('id', id).select().single();
+    if (error) throw error;
+
+    res.json({ _id: data.id, comments: data.comments });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.deleteComment = async (req, res) => {
+  try {
+    const { userId } = req.body;
+    const { id, commentId } = req.params;
+    const isAdmin = req.headers.authorization === 'Bearer admin_authenticated';
+
+    const { data: post, error: fetchError } = await supabase.from('posts').select('comments').eq('id', id).single();
+    if (fetchError || !post) return res.status(404).json({ message: 'Not found' });
+
+    const comments = post.comments || [];
+    const comment = comments.find(c => String(c._id || c.id) === String(commentId));
+
+    if (!comment) return res.status(404).json({ message: 'Comment not found' });
+
+    if (!isAdmin && (!userId || comment.userId !== userId)) {
+      return res.status(403).json({ message: 'Unauthorized' });
+    }
+
+    const filteredComments = comments.filter(c => String(c._id || c.id) !== String(commentId));
+
+    const { data, error } = await supabase.from('posts').update({ comments: filteredComments }).eq('id', id).select().single();
     if (error) throw error;
 
     res.json({ _id: data.id, comments: data.comments });

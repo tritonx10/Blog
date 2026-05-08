@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { getPostBySlug, addPostComment, deletePostComment } from '../lib/api';
+import { getPostBySlug, addPostComment, deletePostComment, updatePostComment } from '../lib/api';
 import { Spinner } from '../components/Loader';
 import CommentSection from '../components/CommentSection';
+import { useNotification } from '../context/NotificationContext';
 import { ArrowLeft, Clock, Share2, Check, Calendar } from 'lucide-react';
 import { format } from 'date-fns';
 
 export default function PostDetail() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const notify = useNotification();
   const [post, setPost] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -23,22 +25,26 @@ export default function PostDetail() {
   }, [slug]);
 
   const handleAddComment = async (data) => {
-    try {
-      const res = await addPostComment(post._id, data);
-      setPost(prev => ({ ...prev, comments: res.data.comments }));
-    } catch (err) {
-      alert('Failed to post comment.');
-    }
+    const res = await addPostComment(post._id, data);
+    setPost(prev => ({ ...prev, comments: res.data.comments }));
+  };
+
+  const handleUpdateComment = async (commentId, data) => {
+    const res = await updatePostComment(post._id, commentId, data);
+    setPost(prev => ({ ...prev, comments: res.data.comments }));
   };
 
   const handleDeleteComment = async (commentId) => {
-    if (!window.confirm('Delete this comment?')) return;
-    try {
-      const res = await deletePostComment(post._id, commentId);
-      setPost(prev => ({ ...prev, comments: res.data.comments }));
-    } catch (err) {
-      alert('Failed to delete comment.');
-    }
+    notify.confirm('Are you sure you want to delete this thought? It will be lost in the ink forever.', async () => {
+      try {
+        const userId = localStorage.getItem('commenter_id');
+        const res = await deletePostComment(post._id, commentId, userId);
+        setPost(prev => ({ ...prev, comments: res.data.comments }));
+        notify.success('Comment deleted.');
+      } catch (err) {
+        notify.error('Failed to delete comment.');
+      }
+    });
   };
 
   async function handleShare() {
@@ -144,7 +150,12 @@ export default function PostDetail() {
         </button>
       </div>
 
-      <CommentSection comments={post.comments} onSubmit={handleAddComment} onDelete={handleDeleteComment} />
+      <CommentSection 
+        comments={post.comments} 
+        onSubmit={handleAddComment} 
+        onDelete={handleDeleteComment} 
+        onUpdate={handleUpdateComment} 
+      />
     </motion.div>
   );
 }

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { getPosts, getBooks, getArticles } from '../lib/api';
+import { getPosts, getBooks, getArticles, getSetting } from '../lib/api';
 import PostCard from '../components/PostCard';
 import BookCard from '../components/BookCard';
 import { GridSkeleton, Spinner } from '../components/Loader';
-import { ArrowRight, Feather, BookOpen } from 'lucide-react';
+import { ArrowRight, Feather, BookOpen, Quote } from 'lucide-react';
 
 const fadeUp = {
   initial: { opacity: 0, y: 24 },
@@ -16,6 +16,7 @@ const fadeUp = {
 export default function Home() {
   const [latestPosts, setLatestPosts] = useState([]);
   const [featuredBooks, setFeaturedBooks] = useState([]);
+  const [authorUpdates, setAuthorUpdates] = useState('');
   const [loadingPosts, setLoadingPosts] = useState(true);
   const [loadingBooks, setLoadingBooks] = useState(true);
 
@@ -37,12 +38,15 @@ export default function Home() {
     getBooks({ status: 'Published', limit: 6 })
       .then((res) => setFeaturedBooks(res.data.books))
       .finally(() => setLoadingBooks(false));
+
+    getSetting('author_updates')
+      .then(res => setAuthorUpdates(res.data?.value || ''));
   }, []);
 
   return (
     <div className="flex flex-col">
       {/* ── Hero ────────────────────────────── */}
-      <section className="relative min-h-[80vh] sm:min-h-[90vh] pt-12 pb-12 sm:py-20 flex flex-col items-center justify-between overflow-hidden bg-gradient-to-br from-parchment via-parchment-dark/30 to-parchment">
+      <section className="relative min-h-[80vh] sm:min-h-[90vh] pt-12 pb-12 sm:py-20 flex flex-col items-center justify-between overflow-hidden bg-gradient-to-br from-parchment via-parchment-dark/30 to-parchment shadow-[0_10px_30px_-15px_rgba(0,0,0,0.1)] z-10">
         {/* Decorative blobs */}
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-16 left-10 w-64 h-64 rounded-full bg-gold/5 blur-3xl" />
@@ -96,7 +100,7 @@ export default function Home() {
           <motion.div
             animate={{ y: [0, 6, 0] }}
             transition={{ repeat: Infinity, duration: 1.6 }}
-            className="w-px h-8 bg-gradient-to-b from-gold/50 to-transparent"
+            className="w-px h-10 bg-gradient-to-b from-gold to-transparent drop-shadow-[0_0_10px_rgba(212,175,55,0.8)]"
           />
         </div>
       </section>
@@ -193,6 +197,50 @@ export default function Home() {
           <Link to="/books" className="btn-outline">View all books</Link>
         </div>
       </section>
+
+      {/* ── Author Updates ──────────────────── */}
+      {authorUpdates && (
+        <section className="py-12 px-4 bg-[#FDFBF7] border-t border-parchment-dark relative overflow-hidden shadow-[0_-15px_35px_-15px_rgba(0,0,0,0.08)] z-10">
+          <div className="max-w-4xl mx-auto relative z-10">
+            <div className="relative bg-white/20 backdrop-blur-sm border border-parchment-dark rounded-[2rem] p-8 md:p-10 text-center">
+              <Quote className="absolute top-6 left-6 text-gold/5" size={60} />
+              <Quote className="absolute bottom-6 right-6 text-gold/5 rotate-180" size={60} />
+
+              <motion.div
+                initial={{ opacity: 0 }}
+                whileInView={{ opacity: 1 }}
+                viewport={{ once: true }}
+              >
+                <div className="flex items-center justify-center gap-3 mb-6">
+                  <div className="w-8 h-px bg-gold/30" />
+                  <h2 className="font-heading text-[10px] uppercase tracking-[0.4em] text-gold-dark">Author's Note</h2>
+                  <div className="w-8 h-px bg-gold/30" />
+                </div>
+
+                <h3 className="font-heading text-3xl md:text-4xl text-brown mb-8 leading-tight">
+                  I've got Updates for you...
+                </h3>
+
+                <div className="font-sans text-lg md:text-xl text-brown/80 leading-relaxed mb-10 whitespace-pre-wrap max-w-2xl mx-auto">
+                  {authorUpdates.split(/(\s+)/).map((part, i) => {
+                    const urlRegex = /(https?:\/\/[^\s]+)/g;
+                    if (part.match(urlRegex)) {
+                      return <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="text-gold hover:underline break-all">{part}</a>;
+                    }
+                    return part;
+                  })}
+                </div>
+
+                <div className="flex items-center justify-center gap-4">
+                  <div className="w-12 h-px bg-gold/50" />
+                  <span className="font-heading text-2xl text-gold-dark italic">Suhani Gupta</span>
+                  <div className="w-12 h-px bg-gold/50" />
+                </div>
+              </motion.div>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
