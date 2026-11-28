@@ -103,7 +103,7 @@ app.post('/api/ocr', ocrLimiter, async (req, res) => {
         'Authorization': `Bearer ${mistralKey}`,
       },
       body: JSON.stringify({
-        model: 'pixtral-12b-2409',
+        model: process.env.MISTRAL_MODEL || 'mistral-small-latest',
         messages: [{
           role: 'user',
           content: [
@@ -114,8 +114,12 @@ app.post('/api/ocr', ocrLimiter, async (req, res) => {
       }),
     });
 
-    const mData = await mistralResponse.json();
-    if (!mistralResponse.ok) throw new Error(mData.error?.message || 'Mistral fallback failed');
+    const mData = await mistralResponse.json().catch(() => ({}));
+    if (!mistralResponse.ok) {
+      const detail = mData.error?.message || mData.message || (typeof mData.detail === 'string' ? mData.detail : JSON.stringify(mData.detail || mData));
+      console.error(`Mistral OCR failed (${mistralResponse.status}):`, detail);
+      throw new Error(`Mistral OCR failed (${mistralResponse.status}): ${detail}`);
+    }
 
     const text = mData.choices?.[0]?.message?.content || '';
     if (!text) throw new Error('No text detected by any engine.');
