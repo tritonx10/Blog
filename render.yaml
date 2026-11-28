@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: suhani-blog
+    name: suhanigupta
     runtime: node
     plan: free
     buildCommand: cd client && npm ci && npm run build && cd ../server && npm ci
