@@ -74,3 +74,12 @@ CREATE POLICY "Enable delete for authenticated users only" ON public.articles FO
 CREATE POLICY "Enable insert for authenticated users only" ON public.books FOR INSERT WITH CHECK (true);
 CREATE POLICY "Enable update for authenticated users only" ON public.books FOR UPDATE USING (true);
 CREATE POLICY "Enable delete for authenticated users only" ON public.books FOR DELETE USING (true);
+
+-- 4. Site settings (key/value) used by /api/settings
+CREATE TABLE IF NOT EXISTS public.site_config (
+  key TEXT PRIMARY KEY,
+  value JSONB,
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+ALTER TABLE public.site_config ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public read site_config" ON public.site_config FOR SELECT USING (true);
