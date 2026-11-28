@@ -64,6 +64,50 @@ const OCR_PROMPT = [
   'Put headings and titles on their own line.',
   'Do not add commentary, explanations, markdown symbols or quotes. Output only the transcribed text.',
 ].join(' ');
+// Gemini model names get retired, so try the configured/alias names first and,
+// if Google says they're gone (404), ask which vision-capable Flash models this key can use.
+let cachedGeminiModel = null;
+async function listGeminiFlashModels(key) {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=${key}`);
+  const d = await r.json().catch(() => ({}));
+  return (d.models || [])
+    .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+    .map(m => m.name.replace(/^models\//, ''))
+    .filter(n => /flash/.test(n) && !/(tts|audio|image|live|embedding|thinking-exp)/.test(n))
+    .sort((a, b) => Number(/lite/.test(a)) - Number(/lite/.test(b)) || Number(/preview|exp/.test(a)) - Number(/preview|exp/.test(b)));
+}
+async function geminiOcr(key, base64Data, mimeType) {
+  const tried = new Set();
+  let candidates = [cachedGeminiModel, process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean);
+  let discovered = false;
+  let lastError = 'no model available';
+  while (candidates.length) {
+    const model = candidates.shift();
+    if (tried.has(model)) continue;
+    tried.add(model);
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: OCR_PROMPT }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
+        generationConfig: { temperature: 0 },
+      }),
+    });
+    const d = await r.json().catch(() => ({}));
+    const text = d.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+    if (r.ok && text) { cachedGeminiModel = model; return text; }
+    lastError = `${model} (${r.status}): ${d.error?.message || 'no text returned'}`;
+    console.warn('Gemini attempt failed:', lastError);
+    if (r.status !== 404 && r.status !== 400) break; // quota/auth errors won't be fixed by another model
+    if (!candidates.length && !discovered) {
+      discovered = true;
+      candidates = (await listGeminiFlashModels(key)).filter(m => !tried.has(m));
+      console.log('Gemini models available to this key:', candidates.join(', ') || 'none');
+    }
+  }
+  throw new Error(`Gemini OCR failed: ${lastError}`);
+}
+
 app.post('/api/ocr', ocrLimiter, async (req, res) => {
   try {
     const { imageData, mimeType = 'image/jpeg' } = req.body;
@@ -77,31 +121,16 @@ app.post('/api/ocr', ocrLimiter, async (req, res) => {
     // Attempt 1: Gemini (Preferred)
     if (geminiKey) {
       try {
-        const geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_MODEL || 'gemini-2.5-flash'}:generateContent?key=${geminiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: OCR_PROMPT },
-                { inline_data: { mime_type: mimeType, data: base64Data } }
-              ]
-            }]
-          })
-        });
-
-        const gData = await geminiResponse.json();
-        if (geminiResponse.ok && gData.candidates?.[0]?.content?.parts?.[0]?.text) {
-          return res.json({ text: gData.candidates[0].content.parts[0].text.trim() });
-        }
-        console.warn(`Gemini OCR failed (${geminiResponse.status}):`, gData.error?.message || 'no text returned', '- trying Mistral');
+        const text = await geminiOcr(geminiKey, base64Data, mimeType);
+        if (text) return res.json({ text });
       } catch (gErr) {
-        console.warn('Gemini error, switching to Mistral:', gErr.message);
+        console.warn('Gemini OCR failed:', gErr.message, mistralKey ? '- trying Mistral' : '');
+        if (!mistralKey) throw gErr;
       }
     }
 
     // Attempt 2: Mistral (Reliable Fallback)
-    if (!mistralKey) throw new Error('No working OCR keys available. Please check Gemini quota.');
+    if (!mistralKey) throw new Error('No OCR key configured. Add GEMINI_API_KEY or MISTRAL_API_KEY in Render.');
 
     const dataUrl = `data:${mimeType};base64,${base64Data}`;
     const mistralResponse = await fetch('https://api.mistral.ai/v1/chat/completions', {
