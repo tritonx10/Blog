@@ -136,6 +136,12 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Serve the built React client (used on Render / any single-server host)
+const path = require('path');
+const clientDist = path.join(__dirname, '..', 'client', 'dist');
+app.use(express.static(clientDist));
+app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+
 // Start server only if NOT in Vercel environment
 if (process.env.NODE_ENV !== 'production' || !process.env.VERCEL) {
   const PORT = process.env.PORT || 5000;
