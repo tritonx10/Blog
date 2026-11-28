@@ -81,29 +81,40 @@ async function geminiOcr(key, base64Data, mimeType) {
   let candidates = [cachedGeminiModel, process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter(Boolean);
   let discovered = false;
   let lastError = 'no model available';
-  while (candidates.length) {
+  while (true) {
+    if (!candidates.length) {
+      if (discovered) break;
+      discovered = true;
+      candidates = (await listGeminiFlashModels(key)).filter(m => !tried.has(m)).slice(0, 4);
+      console.log('Gemini models available to this key:', candidates.join(', ') || 'none');
+      if (!candidates.length) break;
+    }
     const model = candidates.shift();
     if (tried.has(model)) continue;
     tried.add(model);
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+    let r;
+    try {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
       method: 'POST',
+      signal: AbortSignal.timeout(40000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: OCR_PROMPT }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
         generationConfig: { temperature: 0 },
       }),
     });
+    } catch (e) {
+      lastError = `${model}: ${e.name === 'TimeoutError' ? 'timed out' : e.message}`;
+      console.warn('Gemini attempt failed:', lastError);
+      continue;
+    }
     const d = await r.json().catch(() => ({}));
     const text = d.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
     if (r.ok && text) { cachedGeminiModel = model; return text; }
     lastError = `${model} (${r.status}): ${d.error?.message || 'no text returned'}`;
     console.warn('Gemini attempt failed:', lastError);
-    if (r.status !== 404 && r.status !== 400) break; // quota/auth errors won't be fixed by another model
-    if (!candidates.length && !discovered) {
-      discovered = true;
-      candidates = (await listGeminiFlashModels(key)).filter(m => !tried.has(m));
-      console.log('Gemini models available to this key:', candidates.join(', ') || 'none');
-    }
+    if (r.status === 401 || r.status === 403) break; // bad key: another model won't help
+    // 404 (retired), 400, 429 (rate limit), 5xx (overloaded): try the next model
   }
   throw new Error(`Gemini OCR failed: ${lastError}`);
 }
@@ -116,7 +127,7 @@ app.post('/api/ocr', ocrLimiter, async (req, res) => {
     const geminiKey = process.env.GEMINI_API_KEY;
     const mistralKey = process.env.MISTRAL_API_KEY;
 
-    const base64Data = imageData.replace(/^data:image\/[a-z]+;base64,/, '');
+    const base64Data = imageData.replace(/^data:[^;]+;base64,/, '');
 
     // Attempt 1: Gemini (Preferred)
     if (geminiKey) {

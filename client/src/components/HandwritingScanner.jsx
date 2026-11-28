@@ -103,10 +103,8 @@ export default function HandwritingScanner({ onInsert, onClose }) {
     setStep('scanning');
     setError('');
     try {
-      const res = await api.post('/ocr', { 
-        imageData: imageSrc, 
-        mimeType: 'image/jpeg' 
-      });
+      const mimeType = imageSrc.match(/^data:(image\/[a-z0-9.+-]+);base64,/i)?.[1] || 'image/jpeg';
+      const res = await api.post('/ocr', { imageData: imageSrc, mimeType }, { timeout: 150000 });
       
       const data = res.data;
       const text = data?.text || '';
@@ -116,7 +114,9 @@ export default function HandwritingScanner({ onInsert, onClose }) {
       setEditedText(text);
       setStep('result');
     } catch (err) {
-      const msg = err.response?.data?.error || err.message || 'OCR failed. Please try again.';
+      const msg = err.code === 'ECONNABORTED'
+        ? 'Scanning took too long. Please try again.'
+        : err.response?.data?.error || err.message || 'OCR failed. Please try again.';
       setError(msg);
       setStep('preview');
     }
