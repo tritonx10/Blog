@@ -5,6 +5,8 @@ const rateLimit = require('express-rate-limit');
 const supabase = require('./lib/supabase');
 const authMiddleware = require('./lib/auth');
 const app = express();
+// Render (and most hosts) sit behind one proxy; needed so rate limits see real client IPs
+app.set('trust proxy', 1);
 
 // Middleware
 app.use(cors({
@@ -56,6 +58,12 @@ app.use('/api/feedbacks', require('./routes/feedbacks'));
 app.use('/api/settings', require('./routes/settings'));
 
 // OCR endpoint using Hybrid Engine (Gemini with Mistral Fallback)
+const OCR_PROMPT = [
+  'Transcribe the handwritten text in this image exactly as written.',
+  'Keep the original wording, spelling, punctuation and line/paragraph breaks.',
+  'Put headings and titles on their own line.',
+  'Do not add commentary, explanations, markdown symbols or quotes. Output only the transcribed text.',
+].join(' ');
 app.post('/api/ocr', ocrLimiter, async (req, res) => {
   try {
     const { imageData, mimeType = 'image/jpeg' } = req.body;
@@ -69,13 +77,13 @@ app.post('/api/ocr', ocrLimiter, async (req, res) => {
     // Attempt 1: Gemini (Preferred)
     if (geminiKey) {
       try {
-        const geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-2.0-flash-lite:generateContent?key=${geminiKey}`, {
+        const geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_MODEL || 'gemini-2.5-flash'}:generateContent?key=${geminiKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{
               parts: [
-                { text: 'Transcribe this handwriting accurately. Preserve paragraphs. Output text only.' },
+                { text: OCR_PROMPT },
                 { inline_data: { mime_type: mimeType, data: base64Data } }
               ]
             }]
@@ -86,7 +94,7 @@ app.post('/api/ocr', ocrLimiter, async (req, res) => {
         if (geminiResponse.ok && gData.candidates?.[0]?.content?.parts?.[0]?.text) {
           return res.json({ text: gData.candidates[0].content.parts[0].text.trim() });
         }
-        console.warn('Gemini failed or quota hit, trying Mistral fallback...');
+        console.warn(`Gemini OCR failed (${geminiResponse.status}):`, gData.error?.message || 'no text returned', '- trying Mistral');
       } catch (gErr) {
         console.warn('Gemini error, switching to Mistral:', gErr.message);
       }
@@ -108,7 +116,7 @@ app.post('/api/ocr', ocrLimiter, async (req, res) => {
           role: 'user',
           content: [
             { type: 'image_url', image_url: dataUrl },
-            { type: 'text', text: 'Transcribe this handwritten image accurately. Output only the text.' },
+            { type: 'text', text: OCR_PROMPT },
           ],
         }],
       }),
