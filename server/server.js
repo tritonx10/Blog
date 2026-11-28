@@ -30,20 +30,19 @@ const ocrLimiter = rateLimit({
 // Admin auth endpoint
 app.post('/api/admin/login', authLimiter, (req, res) => {
   const { email, password } = req.body;
-  
-  // Use environment variables for production security
-  const adminEmail = process.env.ADMIN_EMAIL?.trim();
-  const adminPassword = process.env.ADMIN_PASSWORD?.trim();
-
-  // Fallback to defaults only in development
-  const finalEmail = adminEmail || 'suhanig724@gmail.com';
-  const finalPassword = adminPassword || 'Suhani_Kuchupuchu';
-
-  if (email?.trim() === finalEmail && password?.trim() === finalPassword) {
-    res.json({ success: true, token: 'admin_authenticated' });
+  if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
+    return res.status(503).json({ success: false, message: 'Admin login is not configured' });
+  }
+  if (authMiddleware.checkCredentials(email, password)) {
+    res.json({ success: true, token: authMiddleware.issueToken() });
   } else {
     res.status(401).json({ success: false, message: 'Invalid credentials' });
   }
+});
+
+// Lets the admin page check whether a stored token is still valid
+app.get('/api/admin/verify', (req, res) => {
+  res.json({ valid: authMiddleware.isAdminRequest(req) });
 });
 
 // Protect all destructive actions under /api/

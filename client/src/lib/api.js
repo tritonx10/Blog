@@ -50,6 +50,7 @@ export const deleteFeedback = (type, id, commentId) => api.delete(`/feedbacks/${
 
 // ── Admin & Settings ──────────────────────────────────
 export const adminLogin = (email, password) => api.post('/admin/login', { email, password });
+export const verifyAdmin = () => api.get('/admin/verify');
 export const getSetting = (key) => api.get(`/settings/${key}`);
 export const updateSetting = (key, value) => api.put(`/settings/${key}`, { value });
 

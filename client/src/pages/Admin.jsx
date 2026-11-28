@@ -6,7 +6,7 @@ import {
   MessageSquare, Filter, Search, Feather, Settings
 } from 'lucide-react';
 import { 
-  adminLogin, getPosts, getArticles, getBooks, getFeedbacks, deleteFeedback,
+  adminLogin, verifyAdmin, getPosts, getArticles, getBooks, getFeedbacks, deleteFeedback,
   getSetting, updateSetting,
   createPost, updatePost, deletePost, addPostComment, deletePostComment,
   createArticle, updateArticle, deleteArticle, addArticleComment, deleteArticleComment,
@@ -83,9 +83,13 @@ export default function Admin() {
 
   useEffect(() => {
     const token = localStorage.getItem('admin_token');
-    if (token === 'admin_authenticated') {
-      setIsAuthenticated(true);
-    }
+    if (!token) return;
+    verifyAdmin()
+      .then(res => {
+        if (res.data.valid) setIsAuthenticated(true);
+        else localStorage.removeItem('admin_token');
+      })
+      .catch(() => {});
   }, []);
 
   function handleLogout() {

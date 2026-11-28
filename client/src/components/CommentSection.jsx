@@ -12,7 +12,7 @@ export default function CommentSection({ comments = [], onSubmit, onDelete, onUp
   const [userId, setUserId] = useState(null);
   const notify = useNotification();
   
-  const isAdmin = typeof window !== 'undefined' && localStorage.getItem('admin_token') === 'admin_authenticated';
+  const isAdmin = typeof window !== 'undefined' && !!localStorage.getItem('admin_token');
   const CHAR_LIMIT = 1000;
 
   useEffect(() => {

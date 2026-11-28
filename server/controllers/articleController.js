@@ -1,5 +1,6 @@
 const slugify = require('slugify');
 const supabase = require('../lib/supabase');
+const { isAdminRequest } = require('../lib/auth');
 
 exports.getAllArticles = async (req, res) => {
   try {
@@ -203,7 +204,7 @@ exports.updateComment = async (req, res) => {
   try {
     const { text, userId } = req.body;
     const { id, commentId } = req.params;
-    const isAdmin = req.headers.authorization === 'Bearer admin_authenticated';
+    const isAdmin = isAdminRequest(req);
 
     if (!text?.trim()) return res.status(400).json({ message: 'Comment text is required' });
     if (text.length > 1000) return res.status(400).json({ message: 'Comment too long (max 1000 characters)' });
@@ -236,7 +237,7 @@ exports.deleteComment = async (req, res) => {
   try {
     const { userId } = req.body;
     const { id, commentId } = req.params;
-    const isAdmin = req.headers.authorization === 'Bearer admin_authenticated';
+    const isAdmin = isAdminRequest(req);
 
     const { data: article, error: fetchError } = await supabase.from('articles').select('comments').eq('id', id).single();
     if (fetchError || !article) return res.status(404).json({ message: 'Not found' });
